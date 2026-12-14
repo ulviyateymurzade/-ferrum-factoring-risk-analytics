@@ -1,0 +1,32 @@
+// New table
+Calendar = ADDCOLUMNS(CALENDAR(DATE(2025,1,1), DATE(2026,12,31)),
+    "Year", YEAR([Date]), "Month", FORMAT([Date], "YYYY-MM"))
+
+// New column (invoices): Aging qrupu
+Aging Bucket =
+VAR dpd = DATEDIFF(invoices[due_date], DATE(2026,11,30), DAY)
+RETURN IF(NOT ISBLANK(invoices[paid_date]), "Ödənilib",
+    SWITCH(TRUE(), dpd <= 0, "0. Vaxtı çatmayıb", dpd <= 30, "1. 1-30",
+        dpd <= 60, "2. 31-60", dpd <= 90, "3. 61-90", "4. 90+"))
+
+// Measures
+Total Volume = SUM(invoices[amount])
+
+Fee Income = SUMX(invoices, invoices[amount] * invoices[fee_rate])
+
+Open Amount = CALCULATE([Total Volume], ISBLANK(invoices[paid_date]))
+
+Open Exposure =
+CALCULATE(SUMX(invoices, invoices[amount] * invoices[advance_rate]),
+    ISBLANK(invoices[paid_date]))
+
+Overdue Amount =
+CALCULATE([Total Volume],
+    ISBLANK(invoices[paid_date]),
+    invoices[due_date] < DATE(2026,11,30))
+
+Overdue % = DIVIDE([Overdue Amount], [Open Amount])
+
+Volume Previous Month = CALCULATE([Total Volume], DATEADD('Calendar'[Date], -1, MONTH))
+
+MoM % = DIVIDE([Total Volume] - [Volume Previous Month], [Volume Previous Month])
